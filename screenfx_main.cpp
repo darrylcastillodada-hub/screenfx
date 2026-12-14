@@ -59,7 +59,14 @@ static void logf_(const char *fmt, ...) {
   va_list ap; va_start(ap, fmt); vsnprintf(buf, sizeof buf, fmt, ap); va_end(ap);
   __android_log_print(ANDROID_LOG_INFO, TAG, "%s", buf);
   pthread_mutex_lock(&g_mu);
-  if (FILE *f = fopen(g_logPath, "a")) { fprintf(f, "[%8.3f] %s\n", now_s(), buf); fclose(f); }
+  FILE *f = fopen(g_logPath, "a");
+  if (!f && g_pkg[0]) {                                   // the files folder may not exist yet: create it, then retry
+    char d[300]; snprintf(d, sizeof d, "/storage/emulated/0/Android/data/%s", g_pkg); mkdir(d, 0771);
+    snprintf(d, sizeof d, "/storage/emulated/0/Android/data/%s/files", g_pkg); mkdir(d, 0771);
+    f = fopen(g_logPath, "a");
+    if (!f) { snprintf(d, sizeof d, "/data/data/%s/files/screenfx.log", g_pkg); f = fopen(d, "a"); }   // last resort: private folder
+  }
+  if (f) { fprintf(f, "[%8.3f] %s\n", now_s(), buf); fclose(f); }
   pthread_mutex_unlock(&g_mu);
 }
 
